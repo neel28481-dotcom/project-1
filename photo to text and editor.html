@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Image Text Tool — OCR + Copy + Edit</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --purple: #8b5cf6;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1rem;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    header {
+      max-width: 1100px;
+      margin: 0 auto 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .title-area h1 { font-size: 1.45rem; font-weight: 700; }
+    .title-area .subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 0.15rem; }
+
+    .theme-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 42px; height: 42px;
+      border-radius: 10px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .tabs {
+      max-width: 1100px;
+      margin: 0 auto 1rem;
+      display: flex;
+      gap: 0.5rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.4rem;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 0.7rem 1rem;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      min-height: 44px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .tab-btn:hover:not(.active) {
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .panel-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 2rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); }
+    .drop-zone.has-image { padding: 0.75rem; }
+    .drop-zone input { display: none; }
+    .drop-icon { font-size: 2.2rem; margin-bottom: 0.5rem; opacity: 0.75; }
+    .drop-text { color: var(--muted); font-size: 0.9rem; }
+    .drop-text strong { color: var(--accent); }
+
+    #previewImg {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .options-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin: 1rem 0;
+      align-items: center;
+    }
+    .options-row label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      min-height: 38px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.75rem;
+    }
+
+    button {
+      padding: 0.65rem 1.1rem;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 42px;
+      transition: opacity 0.2s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--danger); color: var(--danger); }
+
+    .progress-wrap { display: none; margin-top: 0.9rem; }
+    .progress-bar { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.2s; }
+    .progress-text { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 0.3rem; }
+
+    .result-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 1rem;
+    }
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 1rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    textarea#copyOutput {
+      width: 100%;
+      min-height: 180px;
+      padding: 1rem;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1rem;
+      line-height: 1.55;
+      resize: vertical;
+      font-family: inherit;
+    }
+    textarea#copyOutput:focus { outline: none; }
+    textarea#copyOutput::placeholder { color: var(--muted); }
+
+    .edit-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    /* ========== MOBILE RESPONSIVE ========== */
+    @media (max-width: 860px) {
+      body { padding: 0.75rem; }
+      header { margin-bottom: 1rem; }
+      .title-area h1 { font-size: 1.25rem; }
+      .title-area .subtitle { font-size: 0.8rem; }
+      .tabs { flex-direction: row; padding: 0.3rem; gap: 0.3rem; }
+      .tab-btn { font-size: 0.85rem; padding: 0.65rem 0.5rem; min-height: 44px; }
+      .panel { padding: 1rem; border-radius: 12px; }
+      .panel-title { font-size: 0.95rem; }
+      .drop-zone { min-height: 120px; padding: 1.5rem 0.75rem; }
+      .drop-icon { font-size: 1.8rem; }
+      .drop-text { font-size: 0.85rem; }
+      .options-row { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+      .options-row label { width: 100%; justify-content: space-between; }
+      select { flex: 1; width: 100%; min-height: 42px; }
+      .btn-row { flex-direction: column; gap: 0.5rem; }
+      .btn-row button { width: 100%; min-height: 46px; font-size: 0.95rem; }
+      .edit-layout { grid-template-columns: 1fr; gap: 1rem; }
+      .canvas-wrap { max-height: 50vh; border-radius: 10px; }
+      .word-list { max-height: 180px; }
+      .edit-box { padding: 0.75rem; }
+      .result-card textarea#copyOutput { min-height: 150px; font-size: 0.95rem; }
+      .note { font-size: 0.75rem; }
+      footer { margin-top: 1.25rem; font-size: 0.7rem; }
+    }
+
+    @media (max-width: 480px) {
+      body { padding: 0.5rem; }
+      .title-area h1 { font-size: 1.15rem; }
+      .tab-btn { font-size: 0.8rem; padding: 0.6rem 0.35rem; }
+      .panel { padding: 0.85rem; }
+      .drop-zone { min-height: 110px; padding: 1.25rem 0.5rem; }
+      #previewImg { max-height: 160px; }
+      .canvas-wrap { max-height: 42vh; }
+    }
+
+    .canvas-wrap {
+      position: relative;
+      background: #111;
+      border-radius: 12px;
+      overflow: auto;
+      max-height: 65vh;
+      display: none;
+    }
+    .canvas-wrap.show { display: block; }
+
+    #mainCanvas {
+      display: block;
+      max-width: 100%;
+      cursor: crosshair;
+    }
+
+    .word-list {
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .word-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .word-item:hover, .word-item.active { border-color: var(--accent); }
+    .word-item .wtext { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .word-item .wconf { color: var(--muted); font-size: 0.75rem; }
+
+    .edit-box {
+      display: none;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.85rem;
+      background: var(--bg);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 0.9rem;
+    }
+    .edit-box.show { display: flex; }
+
+    .edit-box label { font-size: 0.8rem; color: var(--muted); }
+    .edit-box input, .edit-box textarea {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.65rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .edit-box textarea { min-height: 65px; resize: vertical; }
+
+    .color-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .color-row input[type="color"] {
+      width: 40px; height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .status {
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+      min-height: 1.3em;
+      margin-top: 0.6rem;
+    }
+    .status.success { color: var(--success); }
+    .status.error { color: var(--danger); }
+
+    .note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-top: 0.85rem;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 1.5rem 0.5rem;
+    }
+
+    footer {
+      max-width: 1100px;
+      margin: 1.75rem auto 0;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-area">
+      <h1>🖼️ Image Text Tool</h1>
+      <p class="subtitle">Extract text • Copy to clipboard • Edit text on image</p>
+    </div>
+    <button class="theme-btn" id="themeBtn" title="Toggle theme">🌙</button>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="copy">📋 Copy Text</button>
+    <button class="tab-btn" data-tab="edit">✏️ Edit on Image</button>
+  </div>
+
+  <div class="container">
+
+    <!-- TAB 1: COPY TEXT -->
+    <div class="tab-content active" id="tab-copy">
+      <div class="panel">
+        <div class="panel-title">📋 Extract & Copy Text</div>
+
+        <div class="drop-zone" id="copyDropZone">
+          <input type="file" id="copyFileInput" accept="image/*" />
+          <div class="drop-icon" id="copyDropIcon">📷</div>
+          <p class="drop-text" id="copyDropText">
+            <strong>Click</strong> or drag & drop an image<br>
+            <span style="font-size:0.82em">Text will be extracted automatically</span>
+          </p>
+          <img id="previewImg" alt="Preview" />
+        </div>
+
+        <div class="options-row">
+          <label>
+            Language
+            <select id="copyLang">
+              <option value="eng">English</option>
+              <option value="hin">Hindi</option>
+              <option value="eng+hin">English + Hindi</option>
+              <option value="spa">Spanish</option>
+              <option value="fra">French</option>
+              <option value="deu">German</option>
+              <option value="ara">Arabic</option>
+              <option value="chi_sim">Chinese</option>
+              <option value="jpn">Japanese</option>
+              <option value="kor">Korean</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-primary" id="copyExtractBtn" disabled>🔍 Extract Text</button>
+          <button class="btn-success" id="copyBtn" disabled>📋 Copy to Clipboard</button>
+          <button class="btn-ghost" id="copyClearBtn">Clear</button>
+        </div>
+
+        <div class="progress-wrap" id="copyProgress">
+          <div class="progress-bar"><div class="progress-fill" id="copyProgressFill"></div></div>
+          <div class="progress-text" id="copyProgressText">Starting...</div>
+        </div>
+
+        <div class="result-card">
+          <div class="result-header">
+            <span>Extracted Text</span>
+            <span id="copyCharCount">0 characters</span>
+          </div>
+          <textarea id="copyOutput" placeholder="Extracted text will appear here. You can also edit it before copying..."></textarea>
+        </div>
+
+        <p class="status" id="copyStatus"></p>
+        <p class="note">
+          Tip: After extraction you can edit the text in the box above, then click <strong>Copy to Clipboard</strong> and paste anywhere (Ctrl+V / Cmd+V).
+        </p>
+      </div>
+    </div>
+
+    <!-- TAB 2: EDIT ON IMAGE -->
+    <div class="tab-content" id="tab-edit">
+      <div class="panel">
+        <div class="panel-title">✏️ Edit Text on Image</div>
+
+        <div class="drop-zone" id="editDropZone">
+          <input type="file" id="editFileInput" accept="image/*" />
+          <div class="drop-icon" id="editDropIcon">🖼️</div>
+          <p class="drop-text" id="editDropText">
+            <strong>Click</strong> or drag & drop an image<br>
+            <span style="font-size:0.82em">Then detect text and edit it on the picture</span>
+          </p>
+        </div>
+
+        <div class="options-row">
+          <label>
+            Language
+            <select id="editLang">
+              <option value="eng">English</option>
+              <option value="hin">Hindi</option>
+              <option value="eng+hin">English + Hindi</option>
+              <option value="spa">Spanish</option>
+              <option value="fra">French</option>
+              <option value="deu">German</option>
+              <option value="ara">Arabic</option>
+              <option value="chi_sim">Chinese</option>
+              <option value="jpn">Japanese</option>
+              <option value="kor">Korean</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-primary" id="editDetectBtn" disabled>🔍 Detect Text</button>
+          <button class="btn-ghost" id="editClearBtn">Clear</button>
+        </div>
+
+        <div class="progress-wrap" id="editProgress">
+          <div class="progress-bar"><div class="progress-fill" id="editProgressFill"></div></div>
+          <div class="progress-text" id="editProgressText">Starting...</div>
+        </div>
+      </div>
+
+      <div class="edit-layout">
+        <div>
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="mainCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:0">
+          <div class="panel-title" style="font-size:0.95rem">
+            Detected Regions
+            <span id="wordCount" style="font-size:0.8rem;color:var(--muted);font-weight:400;margin-left:auto">0</span>
+          </div>
+
+          <div id="emptySide" class="empty-msg">
+            Upload an image and click “Detect Text”.
+          </div>
+
+          <div class="word-list" id="wordList" style="display:none"></div>
+
+          <div class="edit-box" id="editBox">
+            <label>Edit text</label>
+            <textarea id="editText" placeholder="Type new text..."></textarea>
+
+            <label>Text color</label>
+            <div class="color-row">
+              <input type="color" id="textColor" value="#000000" />
+              <input type="text" id="textColorHex" value="#000000" style="flex:1" />
+            </div>
+
+            <label>Background fill (covers old text)</label>
+            <div class="color-row">
+              <input type="color" id="bgColor" value="#ffffff" />
+              <input type="text" id="bgColorHex" value="#ffffff" style="flex:1" />
+            </div>
+
+            <label>Font size</label>
+            <input type="number" id="fontSize" min="8" max="200" value="20" />
+
+            <div class="btn-row" style="margin-top:0.3rem">
+              <button class="btn-primary" id="applyBtn" style="flex:1">Apply Change</button>
+              <button class="btn-ghost" id="resetWordBtn">Reset</button>
+            </div>
+          </div>
+
+          <div class="btn-row" id="exportRow" style="display:none">
+            <button class="btn-success" id="downloadBtn" style="flex:1">⬇️ Download Edited Image</button>
+          </div>
+
+          <p class="status" id="editStatus"></p>
+          <p class="note">
+            Click a blue box on the image → edit text/colors → Apply.<br>
+            Style matching is approximate (not perfect original font).
+          </p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    Powered by Tesseract.js · Runs fully in your browser · No data uploaded
+  </footer>
+
+  <script>
+    // Theme
+    const themeBtn = document.getElementById("themeBtn");
+    const savedTheme = localStorage.getItem("ocr-theme") || "dark";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    themeBtn.textContent = savedTheme === "dark" ? "🌙" : "☀️";
+    themeBtn.onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("ocr-theme", next);
+      themeBtn.textContent = next === "dark" ? "🌙" : "☀️";
+      if (editImg) redraw();
+    };
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // ========== COPY TAB ==========
+    const copyDropZone = document.getElementById("copyDropZone");
+    const copyFileInput = document.getElementById("copyFileInput");
+    const copyDropIcon = document.getElementById("copyDropIcon");
+    const copyDropText = document.getElementById("copyDropText");
+    const previewImg = document.getElementById("previewImg");
+    const copyExtractBtn = document.getElementById("copyExtractBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const copyClearBtn = document.getElementById("copyClearBtn");
+    const copyOutput = document.getElementById("copyOutput");
+    const copyCharCount = document.getElementById("copyCharCount");
+    const copyStatus = document.getElementById("copyStatus");
+    const copyProgress = document.getElementById("copyProgress");
+    const copyProgressFill = document.getElementById("copyProgressFill");
+    const copyProgressText = document.getElementById("copyProgressText");
+    const copyLang = document.getElementById("copyLang");
+
+    let copyFile = null;
+
+    copyDropZone.addEventListener("click", () => copyFileInput.click());
+    copyDropZone.addEventListener("dragover", e => { e.preventDefault(); copyDropZone.classList.add("dragover"); });
+    copyDropZone.addEventListener("dragleave", () => copyDropZone.classList.remove("dragover"));
+    copyDropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      copyDropZone.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) loadCopyFile(e.dataTransfer.files[0]);
+    });
+    copyFileInput.addEventListener("change", () => {
+      if (copyFileInput.files[0]) loadCopyFile(copyFileInput.files[0]);
+    });
+
+    function loadCopyFile(file) {
+      if (!file.type.startsWith("image/")) {
+        setCopyStatus("Please select an image.", "error");
+        return;
+      }
+      copyFile = file;
+      const reader = new FileReader();
+      reader.onload = e => {
+        previewImg.src = e.target.result;
+        previewImg.style.display = "block";
+        copyDropIcon.style.display = "none";
+        copyDropText.style.display = "none";
+        copyDropZone.classList.add("has-image");
+        copyExtractBtn.disabled = false;
+        setCopyStatus("Image loaded. Extracting text...");
+        runCopyOCR();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function runCopyOCR() {
+      if (!copyFile) return;
+      copyExtractBtn.disabled = true;
+      copyBtn.disabled = true;
+      copyOutput.value = "";
+      copyCharCount.textContent = "0 characters";
+      copyProgress.style.display = "block";
+      copyProgressFill.style.width = "0%";
+      setCopyStatus("Extracting text...");
+
+      try {
+        const result = await Tesseract.recognize(copyFile, copyLang.value, {
+          logger: m => {
+            if (m.status === "recognizing text") {
+              const pct = Math.round(m.progress * 100);
+              copyProgressFill.style.width = pct + "%";
+              copyProgressText.textContent = "Recognizing... " + pct + "%";
+            } else {
+              copyProgressText.textContent = m.status || "...";
+            }
+          }
+        });
+
+        const text = result.data.text.trim();
+        copyOutput.value = text;
+        copyCharCount.textContent = text.length + " characters";
+        copyBtn.disabled = !text;
+        copyProgress.style.display = "none";
+
+        if (text) {
+          setCopyStatus("Text extracted! You can edit it below, then copy.", "success");
+          copyOutput.focus();
+        } else {
+          setCopyStatus("No text found in this image.", "error");
+        }
+      } catch (err) {
+        copyProgress.style.display = "none";
+        setCopyStatus("Error: " + (err.message || "Failed"), "error");
+      } finally {
+        copyExtractBtn.disabled = false;
+      }
+    }
+
+    copyExtractBtn.addEventListener("click", runCopyOCR);
+
+    copyBtn.addEventListener("click", async () => {
+      const text = copyOutput.value;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopyStatus("✅ Copied to clipboard! Paste anywhere with Ctrl+V / Cmd+V", "success");
+      } catch {
+        copyOutput.select();
+        document.execCommand("copy");
+        setCopyStatus("✅ Copied to clipboard!", "success");
+      }
+    });
+
+    copyOutput.addEventListener("input", () => {
+      copyCharCount.textContent = copyOutput.value.length + " characters";
+      copyBtn.disabled = !copyOutput.value.trim();
+    });
+
+    copyClearBtn.addEventListener("click", () => {
+      copyFile = null;
+      copyFileInput.value = "";
+      previewImg.src = "";
+      previewImg.style.display = "none";
+      copyDropIcon.style.display = "block";
+      copyDropText.style.display = "block";
+      copyDropZone.classList.remove("has-image");
+      copyOutput.value = "";
+      copyCharCount.textContent = "0 characters";
+      copyExtractBtn.disabled = true;
+      copyBtn.disabled = true;
+      copyProgress.style.display = "none";
+      setCopyStatus("");
+    });
+
+    function setCopyStatus(msg, type) {
+      copyStatus.textContent = msg;
+      copyStatus.className = "status" + (type ? " " + type : "");
+    }
+
+    // ========== EDIT TAB ==========
+    const editDropZone = document.getElementById("editDropZone");
+    const editFileInput = document.getElementById("editFileInput");
+    const editDetectBtn = document.getElementById("editDetectBtn");
+    const editClearBtn = document.getElementById("editClearBtn");
+    const canvasWrap = document.getElementById("canvasWrap");
+    const canvas = document.getElementById("mainCanvas");
+    const ctx = canvas.getContext("2d");
+    const wordList = document.getElementById("wordList");
+    const emptySide = document.getElementById("emptySide");
+    const editBox = document.getElementById("editBox");
+    const editText = document.getElementById("editText");
+    const textColor = document.getElementById("textColor");
+    const textColorHex = document.getElementById("textColorHex");
+    const bgColor = document.getElementById("bgColor");
+    const bgColorHex = document.getElementById("bgColorHex");
+    const fontSizeInput = document.getElementById("fontSize");
+    const applyBtn = document.getElementById("applyBtn");
+    const resetWordBtn = document.getElementById("resetWordBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const exportRow = document.getElementById("exportRow");
+    const editStatus = document.getElementById("editStatus");
+    const editProgress = document.getElementById("editProgress");
+    const editProgressFill = document.getElementById("editProgressFill");
+    const editProgressText = document.getElementById("editProgressText");
+    const wordCountEl = document.getElementById("wordCount");
+    const editLang = document.getElementById("editLang");
+
+    let editImg = null;
+    let editFile = null;
+    let words = [];
+    let selectedId = null;
+    let scale = 1;
+    let isProcessing = false;
+
+    editDropZone.addEventListener("click", () => editFileInput.click());
+    editDropZone.addEventListener("dragover", e => { e.preventDefault(); editDropZone.classList.add("dragover"); });
+    editDropZone.addEventListener("dragleave", () => editDropZone.classList.remove("dragover"));
+    editDropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      editDropZone.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) loadEditFile(e.dataTransfer.files[0]);
+    });
+    editFileInput.addEventListener("change", () => {
+      if (editFileInput.files[0]) loadEditFile(editFileInput.files[0]);
+    });
+
+    function loadEditFile(file) {
+      if (!file.type.startsWith("image/")) {
+        setEditStatus("Please select an image.", "error");
+        return;
+      }
+      editFile = file;
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        editImg = image;
+        words = [];
+        selectedId = null;
+        editDetectBtn.disabled = false;
+        canvasWrap.classList.add("show");
+        fitCanvas();
+        redraw();
+        emptySide.style.display = "block";
+        wordList.style.display = "none";
+        editBox.classList.remove("show");
+        exportRow.style.display = "none";
+        setEditStatus("Image loaded. Click Detect Text.");
+      };
+      image.src = url;
+    }
+
+    function fitCanvas() {
+      if (!editImg) return;
+      const maxW = canvasWrap.clientWidth || 700;
+      scale = Math.min(1, maxW / editImg.width);
+      canvas.width = editImg.width * scale;
+      canvas.height = editImg.height * scale;
+    }
+
+    window.addEventListener("resize", () => {
+      if (editImg) { fitCanvas(); redraw(); }
+    });
+
+    editDetectBtn.addEventListener("click", runEditOCR);
+
+    async function runEditOCR() {
+      if (!editFile || isProcessing) return;
+      isProcessing = true;
+      editDetectBtn.disabled = true;
+      editProgress.style.display = "block";
+      editProgressFill.style.width = "0%";
+      setEditStatus("Detecting text regions...");
+
+      try {
+        const result = await Tesseract.recognize(editFile, editLang.value, {
+          logger: m => {
+            if (m.status === "recognizing text") {
+              const pct = Math.round(m.progress * 100);
+              editProgressFill.style.width = pct + "%";
+              editProgressText.textContent = "Recognizing... " + pct + "%";
+            } else {
+              editProgressText.textContent = m.status || "...";
+            }
+          }
+        });
+
+        const rawWords = result.data.words || [];
+        words = rawWords
+          .filter(w => w.text && w.text.trim().length > 0 && w.confidence > 30)
+          .map((w, i) => {
+            const b = w.bbox;
+            const h = b.y1 - b.y0;
+            return {
+              id: i,
+              originalText: w.text,
+              text: w.text,
+              bbox: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 },
+              conf: Math.round(w.confidence),
+              textColor: sampleColor(b.x0, b.y0, b.x1, b.y1, true),
+              bgColor: sampleBackground(b.x0, b.y0, b.x1, b.y1),
+              fontSize: Math.max(12, Math.round(h * 0.85)),
+              dirty: false
+            };
+          });
+
+        editProgress.style.display = "none";
+        emptySide.style.display = "none";
+        wordList.style.display = "flex";
+        exportRow.style.display = "flex";
+        wordCountEl.textContent = words.length;
+        renderWordList();
+        redraw();
+        setEditStatus("Found " + words.length + " text regions. Click a box to edit.", "success");
+      } catch (err) {
+        editProgress.style.display = "none";
+        setEditStatus("OCR failed: " + (err.message || "Unknown error"), "error");
+      } finally {
+        isProcessing = false;
+        editDetectBtn.disabled = false;
+      }
+    }
+
+    function sampleColor(x0, y0, x1, y1, preferDark) {
+      if (!editImg) return "#000000";
+      const off = document.createElement("canvas");
+      off.width = editImg.width;
+      off.height = editImg.height;
+      const octx = off.getContext("2d");
+      octx.drawImage(editImg, 0, 0);
+      const w = Math.max(1, x1 - x0);
+      const h = Math.max(1, y1 - y0);
+      const data = octx.getImageData(x0, y0, w, h).data;
+      let best = preferDark ? { r:0,g:0,b:0, score: 999 } : { r:255,g:255,b:255, score: -1 };
+      const step = Math.max(1, Math.floor((w * h) / 80));
+      for (let i = 0; i < data.length; i += 4 * step) {
+        const r = data[i], g = data[i+1], b = data[i+2];
+        const lum = 0.299*r + 0.587*g + 0.114*b;
+        if (preferDark) {
+          if (lum < best.score) best = { r, g, b, score: lum };
+        } else {
+          if (lum > best.score) best = { r, g, b, score: lum };
+        }
+      }
+      return rgbToHex(best.r, best.g, best.b);
+    }
+
+    function sampleBackground(x0, y0, x1, y1) {
+      if (!editImg) return "#ffffff";
+      const pad = 4;
+      const points = [
+        [Math.max(0, x0-pad), Math.max(0, y0-pad)],
+        [Math.min(editImg.width-1, x1+pad), Math.max(0, y0-pad)],
+        [Math.max(0, x0-pad), Math.min(editImg.height-1, y1+pad)],
+        [Math.min(editImg.width-1, x1+pad), Math.min(editImg.height-1, y1+pad)]
+      ];
+      const off = document.createElement("canvas");
+      off.width = editImg.width;
+      off.height = editImg.height;
+      const octx = off.getContext("2d");
+      octx.drawImage(editImg, 0, 0);
+      let r=0,g=0,b=0,n=0;
+      for (const p of points) {
+        const d = octx.getImageData(p[0], p[1], 1, 1).data;
+        r += d[0]; g += d[1]; b += d[2]; n++;
+      }
+      return rgbToHex(Math.round(r/n), Math.round(g/n), Math.round(b/n));
+    }
+
+    function rgbToHex(r, g, b) {
+      return "#" + [r,g,b].map(function(x){ return x.toString(16).padStart(2,"0"); }).join("");
+    }
+
+    function redraw() {
+      if (!editImg) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(editImg, 0, 0, canvas.width, canvas.height);
+
+      words.forEach(function(w){ if (w.dirty) drawEditedWord(w); });
+
+      words.forEach(function(w){
+        var b = w.bbox;
+        var active = w.id === selectedId;
+        ctx.save();
+        ctx.strokeStyle = active ? "#38bdf8" : "rgba(56,189,248,0.7)";
+        ctx.lineWidth = active ? 2.5 : 1.5;
+        ctx.fillStyle = active ? "rgba(56,189,248,0.25)" : "rgba(56,189,248,0.12)";
+        ctx.beginPath();
+        ctx.rect(b.x0 * scale, b.y0 * scale, (b.x1 - b.x0) * scale, (b.y1 - b.y0) * scale);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function drawEditedWord(w) {
+      var b = w.bbox;
+      var bw = (b.x1 - b.x0) * scale;
+      var bh = (b.y1 - b.y0) * scale;
+      var fx = b.x0 * scale;
+      var fy = b.y0 * scale;
+
+      ctx.fillStyle = w.bgColor;
+      ctx.fillRect(fx - 1, fy - 1, bw + 2, bh + 2);
+
+      var fs = Math.max(8, (w.fontSize || 16) * scale);
+      ctx.fillStyle = w.textColor;
+      ctx.font = "bold " + fs + "px Arial, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+
+      var lines = wrapText(ctx, w.text, bw - 4);
+      var lineH = fs * 1.15;
+      var totalH = lines.length * lineH;
+      var ty = fy + (bh - totalH) / 2 + lineH / 2;
+      lines.forEach(function(line){
+        ctx.fillText(line, fx + 3, ty);
+        ty += lineH;
+      });
+    }
+
+    function wrapText(context, text, maxWidth) {
+      var parts = text.split(" ");
+      var lines = [];
+      var current = "";
+      for (var i = 0; i < parts.length; i++) {
+        var test = current ? current + " " + parts[i] : parts[i];
+        if (context.measureText(test).width > maxWidth && current) {
+          lines.push(current);
+          current = parts[i];
+        } else current = test;
+      }
+      if (current) lines.push(current);
+      return lines.length ? lines : [text];
+    }
+
+    canvas.addEventListener("click", function(e) {
+      if (!words.length) return;
+      var rect = canvas.getBoundingClientRect();
+      var x = (e.clientX - rect.left) / scale;
+      var y = (e.clientY - rect.top) / scale;
+      var found = null;
+      for (var i = words.length - 1; i >= 0; i--) {
+        var b = words[i].bbox;
+        if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) {
+          found = words[i];
+          break;
+        }
+      }
+      if (found) selectWord(found.id);
+    });
+
+    function selectWord(id) {
+      selectedId = id;
+      var w = words.find(function(x){ return x.id === id; });
+      if (!w) return;
+      editBox.classList.add("show");
+      editText.value = w.text;
+      textColor.value = w.textColor;
+      textColorHex.value = w.textColor;
+      bgColor.value = w.bgColor;
+      bgColorHex.value = w.bgColor;
+      fontSizeInput.value = w.fontSize;
+      renderWordList();
+      redraw();
+    }
+
+    function renderWordList() {
+      wordList.innerHTML = words.map(function(w){
+        return '<div class="word-item ' + (w.id === selectedId ? "active" : "") + '" data-id="' + w.id + '">' +
+          '<span class="wtext">' + escapeHtml(w.text) + (w.dirty ? " ✎" : "") + '</span>' +
+          '<span class="wconf">' + w.conf + '%</span></div>';
+      }).join("");
+      wordList.querySelectorAll(".word-item").forEach(function(el){
+        el.addEventListener("click", function(){ selectWord(parseInt(el.dataset.id)); });
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    textColor.addEventListener("input", function(){ textColorHex.value = textColor.value; });
+    textColorHex.addEventListener("change", function(){
+      if (/^#[0-9a-fA-F]{6}$/.test(textColorHex.value)) textColor.value = textColorHex.value;
+    });
+    bgColor.addEventListener("input", function(){ bgColorHex.value = bgColor.value; });
+    bgColorHex.addEventListener("change", function(){
+      if (/^#[0-9a-fA-F]{6}$/.test(bgColorHex.value)) bgColor.value = bgColorHex.value;
+    });
+
+    applyBtn.addEventListener("click", function(){
+      if (selectedId === null) return;
+      var w = words.find(function(x){ return x.id === selectedId; });
+      if (!w) return;
+      w.text = editText.value;
+      w.textColor = textColor.value;
+      w.bgColor = bgColor.value;
+      w.fontSize = parseInt(fontSizeInput.value) || w.fontSize;
+      w.dirty = true;
+      renderWordList();
+      redraw();
+      setEditStatus("Change applied.", "success");
+    });
+
+    resetWordBtn.addEventListener("click", function(){
+      if (selectedId === null) return;
+      var w = words.find(function(x){ return x.id === selectedId; });
+      if (!w) return;
+      w.text = w.originalText;
+      w.dirty = false;
+      editText.value = w.originalText;
+      renderWordList();
+      redraw();
+      setEditStatus("Reset to original.");
+    });
+
+    downloadBtn.addEventListener("click", function(){
+      if (!editImg) return;
+      var out = document.createElement("canvas");
+      out.width = editImg.width;
+      out.height = editImg.height;
+      var octx = out.getContext("2d");
+      octx.drawImage(editImg, 0, 0);
+
+      words.forEach(function(w){
+        if (!w.dirty) return;
+        var b = w.bbox;
+        var bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+        octx.fillStyle = w.bgColor;
+        octx.fillRect(b.x0 - 1, b.y0 - 1, bw + 2, bh + 2);
+        var fs = Math.max(10, w.fontSize || 16);
+        octx.fillStyle = w.textColor;
+        octx.font = "bold " + fs + "px Arial, sans-serif";
+        octx.textBaseline = "middle";
+        octx.textAlign = "left";
+        var lines = wrapText(octx, w.text, bw - 4);
+        var lineH = fs * 1.15;
+        var totalH = lines.length * lineH;
+        var ty = b.y0 + (bh - totalH) / 2 + lineH / 2;
+        lines.forEach(function(line){
+          octx.fillText(line, b.x0 + 3, ty);
+          ty += lineH;
+        });
+      });
+
+      out.toBlob(function(blob){
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "edited-image.png";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setEditStatus("Image downloaded!", "success");
+      }, "image/png");
+    });
+
+    editClearBtn.addEventListener("click", function(){
+      editImg = null;
+      editFile = null;
+      words = [];
+      selectedId = null;
+      canvasWrap.classList.remove("show");
+      editDetectBtn.disabled = true;
+      emptySide.style.display = "block";
+      wordList.style.display = "none";
+      editBox.classList.remove("show");
+      exportRow.style.display = "none";
+      wordCountEl.textContent = "0";
+      editProgress.style.display = "none";
+      setEditStatus("");
+      editFileInput.value = "";
+    });
+
+    function setEditStatus(msg, type) {
+      editStatus.textContent = msg;
+      editStatus.className = "status" + (type ? " " + type : "");
+    }
+  </script>
+</body>
+</html>
